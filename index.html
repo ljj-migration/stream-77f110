@@ -58,7 +58,7 @@
 <script>
   // 재생 목록과 열쇠는 주소 끝의 표(#)를 아는 사람만 받을 수 있다. 앞의 서버가 막히면 뒤의 서버로 이어 간다.
   const key = location.hash.slice(1);
-  const homes = ['https://batmaegofilm77f110.blob.core.windows.net/film', 'https://batmaego-film-77f110.netlify.app'].map((h) => `${h}/${key}/v7`);
+  const homes = ['https://batmaegofilm77f110.blob.core.windows.net/film', 'https://batmaego-film-77f110.netlify.app'].map((h) => `${h}/${key}/v2`);
   const film = document.querySelector('video'), go = document.querySelector('#go');
   if (navigator.vendor.startsWith('Apple')) {
     // HDR 화면에는 HDR 판을 주고, 그 기기가 못 여는 경우에는 일반 판으로 바꾼다.
