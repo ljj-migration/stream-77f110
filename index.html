@@ -22,7 +22,7 @@
   #go[hidden] { display: none; }
   #go img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 62%; }
   #go::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#000a, #0000 34%, #0000 58%, #000c); }
-  #copy { position: absolute; z-index: 1; inset: 0; display: flex; flex-direction: column; align-items: center; padding: max(9svh, calc(env(safe-area-inset-top) + 24px)) 24px max(5svh, calc(env(safe-area-inset-bottom) + 24px)); box-sizing: border-box; }
+  #copy { position: absolute; z-index: 1; inset: 0; display: flex; flex-direction: column; align-items: center; padding: max(9svh, calc(env(safe-area-inset-top) + 24px)) 24px max(3svh, calc(env(safe-area-inset-bottom) + 18px)); box-sizing: border-box; }
   #copy #logo { position: static; width: min(70vw, 330px); height: auto; filter: drop-shadow(0 4px 30px #000a); }
   #copy > span { margin-top: 16px; font-weight: 600; text-shadow: 0 1px 12px #000; }
   #copy i { position: relative; margin-top: auto; width: 84px; height: 84px; }
@@ -30,9 +30,16 @@
   /* 노래와 같은 빠르기(분당 69번)로 뛴다. */
   #copy i::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid #ffd58a; animation: beat 1.74s ease-out infinite; }
   @keyframes beat { from { transform: scale(1); opacity: 0.9; } 60%, to { transform: scale(1.75); opacity: 0; } }
-  #copy p { margin: 20px 0 0; text-shadow: 0 1px 10px #000; }
-  #copy small { margin-top: 10px; font-size: 15px; color: #ffe2ae; text-shadow: 0 1px 10px #000; }
+  #copy p { margin: 16px 0 0; line-height: 1.42; text-shadow: 0 1px 10px #000; }
+  #copy small { margin-top: 10px; font-size: 14px; color: #fffc; text-shadow: 0 1px 10px #000; }
   .flat { display: none; }
+  #copy p.full { margin-top: 6px; font-size: min(15px, 3.7vw); white-space: nowrap; color: #ffd58a; }
+  @media (pointer: fine) { .full { display: none; } }
+  #tip { position: fixed; z-index: 2; margin: 0; padding: 12px 16px; border-radius: 14px; background: #ffd58a; color: #1a1206; font-weight: 700; pointer-events: none; animation: nudge 0.9s ease-in-out infinite alternate; }
+  #tip.apple { left: 14px; top: calc(env(safe-area-inset-top) + 68px); }
+  #tip.other { right: 14px; bottom: calc(env(safe-area-inset-bottom) + 76px); }
+  #tip[hidden] { display: none; }
+  @keyframes nudge { to { transform: translateY(-7px); } }
   @media (orientation: landscape) {
     #go img { object-position: 70% 40%; }
     #go::after { background: linear-gradient(90deg, #000b, #0000 56%); }
@@ -51,9 +58,11 @@
     <span>땅 찾기부터 3D 배치, 견적, 자재까지</span>
     <i><svg viewBox="0 0 84 84" aria-hidden="true"><circle cx="42" cy="42" r="41" fill="#0006" stroke="#fff" stroke-width="2"/><path d="M34 27v30l25-15z" fill="#fff"/></svg></i>
     <p><span class="turn">휴대폰 밝기를 최대로 올리고,<br>소리를 켜고 가로로 돌려 보세요</span><span class="flat">화면 밝기를 최대로 올리고, 소리를 켜고 보세요</span></p>
+    <p class="full">화면이 작게 나오면 <span class="spot">왼쪽 위</span> 전체 화면 버튼을 누르세요</p>
     <small>준재가 심심해서 만들었으니 재미로 봐주세요</small>
   </div>
 </button>
+<p id="tip" hidden><span class="spot">왼쪽 위</span> 전체 화면 버튼을 누르고<br>가로로 돌려 보세요</p>
 <script src="hls.js"></script>
 <script>
   // 재생 목록과 열쇠는 주소 끝의 표(#)를 아는 사람만 받을 수 있다. 앞의 서버가 막히면 뒤의 서버로 이어 간다.
@@ -76,17 +85,26 @@
     hls.loadSource(`${homes.shift()}-sdr.m3u8`);
     hls.attachMedia(film);
   }
+  const touch = matchMedia('(pointer: coarse)').matches, apple = Boolean(film.webkitEnterFullscreen && navigator.vendor.startsWith('Apple')), tip = document.querySelector('#tip');
+  const filled = () => Boolean(film.webkitDisplayingFullscreen || document.fullscreenElement);
+  tip.className = apple ? 'apple' : 'other';
+  if (!apple) document.querySelectorAll('.spot').forEach((s) => { s.textContent = '오른쪽 아래'; });
+  const later = (ms) => new Promise((done) => setTimeout(done, ms));
   go.onclick = async () => {
     go.hidden = true; film.controls = true;
+    const playing = new Promise((done) => film.addEventListener('playing', done, { once: true }));
     film.play();
-    // 아이폰은 재생하면 스스로 전체 화면이 되고, 안드로이드는 직접 켜야 한다.
-    if (film.requestFullscreen && matchMedia('(pointer: coarse)').matches) {
-      try {
-        await film.requestFullscreen();
-        await screen.orientation.lock('landscape');
-      } catch {}
-    }
+    if (!touch) return;
+    // 사파리는 재생하면 스스로 전체 화면이 된다. 인스타그램처럼 화면 안에서만 트는 앱과 안드로이드는 직접 켜야 한다.
+    try {
+      if (apple) { await playing; await later(300); if (!filled()) film.webkitEnterFullscreen(); }
+      else { await film.requestFullscreen(); await screen.orientation.lock('landscape'); }
+    } catch {}
+    await playing; await later(1200);
+    if (filled() || film.paused) return;
+    tip.hidden = false; await later(9000); tip.hidden = true;
   };
+  for (const e of ['webkitbeginfullscreen', 'fullscreenchange', 'ended']) film.addEventListener(e, () => { tip.hidden = true; });
   film.addEventListener('ended', () => {
     film.webkitExitFullscreen?.();
     if (document.fullscreenElement) document.exitFullscreen();
